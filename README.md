@@ -35,6 +35,8 @@ wechat-article-typesetting-kit/
 ├── README.md                       # 项目说明文档
 ├── LICENSE                         # MIT 开源协议
 ├── .gitignore
+├── assets/
+│   └── previews/                   # GitHub README 直接预览的实机渲染截图
 ├── references/
 │   ├── color_palettes.md           # 在线抄色站点推荐 + 7大场景17套兼容参考色盘
 │   └── wechat_pitfalls.md          # 微信公众号后台/预览实机避坑手册
@@ -74,13 +76,18 @@ python scripts/test_wechat_article.py --dir demos/demo-01-tech-ai --strict
 
 ---
 
-## 内置 Demo 一览
+## 内置 Demo 视觉预览（GitHub 直接看效果）
 
-| Demo | 主题 | 风格与核心配色 | 体检结果 |
-| :--- | :--- | :--- | :--- |
-| [demo-01-tech-ai](./demos/demo-01-tech-ai) | AI 工作流效率复盘 | 极客电光靛 `#3730A3` × 赛博青 `#0891B2` | `ERROR 0 \| WARN 0 \| INFO 0` |
-| [demo-02-culture-coffee](./demos/demo-02-culture-coffee) | 城市老街手冲漫步 | 法式深烘焦糖 `#3E2723` × 琥珀 `#D97706` | `ERROR 0 \| WARN 0 \| INFO 0` |
-| [demo-03-youth-festival](./demos/demo-03-youth-festival) | 城市夜跑 × 创意市集 | 克莱因蓝 `#002FA7` × 霓虹橙 `#FF5A1F` | `ERROR 0 \| WARN 0 \| INFO 0` |
+### 三风格展厅与仿真工作台总览
+![三风格 Demo 展厅](./assets/previews/showcase_hub.png)
+
+### 三套不同风格推文实拍截图
+
+| Demo 01｜科技效率（极客电光靛 × 赛博青） | Demo 02｜城市人文（法式深烘焦糖 × 燕麦暖米） | Demo 03｜潮流招募（克莱因蓝 × 霓虹活力橙） |
+| :---: | :---: | :---: |
+| ![Demo 01 Tech AI](./assets/previews/demo_01_tech_ai.png) | ![Demo 02 Culture Coffee](./assets/previews/demo_02_culture_coffee.png) | ![Demo 03 Youth Festival](./assets/previews/demo_03_youth_festival.png) |
+| **主题**：AI 工作流效率复盘<br>**体检**：`ERROR 0 \| WARN 0 \| 0px 溢出` | **主题**：城市老街手冲漫步<br>**体检**：`ERROR 0 \| WARN 0 \| 0px 溢出` | **主题**：城市夜跑 × 创意市集<br>**体检**：`ERROR 0 \| WARN 0 \| 0px 溢出` |
+| [查看源码](./demos/demo-01-tech-ai/wechat_fragment.html) | [查看源码](./demos/demo-02-culture-coffee/wechat_fragment.html) | [查看源码](./demos/demo-03-youth-festival/wechat_fragment.html) |
 
 ---
 
