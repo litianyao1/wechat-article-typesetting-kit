@@ -1,6 +1,6 @@
 # WeChat Article Typesetting Kit（微信公众号排版工作流与仿真自检套件）
 
-一个面向 **AI Agent / 开发者 / 新媒体运营** 的微信公众号图文排版套件（Agent Skill + 仿真工作台 + 自动体检工具 + 多风格 Demo），覆盖 **“多风格定调 → 素材预处理 → 内联 HTML 编码 → 本地公众号仿真 & 自动自检 → 一键干净剪贴板复制”** 全流程。
+一个面向 **AI Agent / 开发者 / 新媒体运营** 的微信公众号图文排版套件（Agent Skill + 仿真工作台 + 自动体检工具 + 演示样例），覆盖 **“多风格定调 → 素材预处理 → 内联 HTML 编码 → 本地公众号仿真 & 自动自检 → 一键干净剪贴板复制”** 全流程。支持按文章内容、品牌色调或在线配色灵感自由设计任意视觉风格（不局限固定模板）。
 
 ---
 
@@ -22,8 +22,9 @@
 - **零依赖自动体检 CLI（`scripts/test_wechat_article.py`）**
   - 仅用 Python 标准库运行，构建工作台后默认自动触发体检（也可单独命令行运行）。
   - 自动检测禁用标签/样式、`!important`、`object-fit`、`min-width: 100%`、空 `<td>`、裸 `<img>`、同排卡片图片宽高比差异、JPEG EXIF 方向及深色模式弱对比色。
-- **内置 3 套不同行业主题与风格 Demo（`demos/`）**
-  - 打开 [demos/index.html](./demos/index.html) 即可同时对比预览 3 套风格，每篇均已通过 `--strict` 自动体检（`ERROR 0 | WARN 0`）。
+- **风格不设限，按需自由定制**
+  - 本套件本身**不锁定任何固定模板或风格**——实际使用时可根据你的稿件主题、品牌调性、设计参考图或任意在线配色站自由组合出无限多种版式与配色；
+  - `demos/` 目录里仅附带 **3 篇不同方向的演示样例**（`ERROR 0 | WARN 0`），用于直观展示部分排版可能性与工作台/自动体检效果。
 
 ---
 
@@ -44,10 +45,10 @@ wechat-article-typesetting-kit/
 │   ├── build_wechat_workbench.py   # 工作台生成脚本（含 Base64 内嵌 + 自动调用体检）
 │   └── test_wechat_article.py      # 独立 CLI 兼容性自动体检脚本
 └── demos/
-    ├── index.html                  # 三风格 Demo 总览展厅
-    ├── demo-01-tech-ai/            # 极客电光靛 × 赛博青（AI 工作流效率专栏风）
-    ├── demo-02-culture-coffee/     # 法式深烘焦糖 × 燕麦暖米（城市人文杂志风）
-    └── demo-03-youth-festival/     # 克莱因蓝 × 霓虹活力橙（青年夜跑市集票根风）
+    ├── index.html                  # 示例展厅页面（下列 3 篇仅作演示，不代表风格上限）
+    ├── demo-01-tech-ai/            # 示例 1：极客电光靛 × 赛博青（AI 工作流效率专栏风）
+    ├── demo-02-culture-coffee/     # 示例 2：法式深烘焦糖 × 燕麦暖米（城市人文杂志风）
+    └── demo-03-youth-festival/     # 示例 3：克莱因蓝 × 霓虹活力橙（青年夜跑市集票根风）
 ```
 
 ---
@@ -71,17 +72,17 @@ python scripts/build_wechat_workbench.py --dir demos/demo-01-tech-ai --title "De
 python scripts/test_wechat_article.py --dir demos/demo-01-tech-ai --strict
 ```
 
-### 4. 直接预览随附 Demo
-在浏览器中直接打开 `demos/index.html`（或分别打开各 Demo 目录下的 `index.html`），即可切换 `319px` / `677px` 视口、体验公众号清洗仿真与深色模式预览，并点顶部「一键复制推文」粘贴至公众号后台测试。
+### 4. 查看随附演示样例（Demo）
+在浏览器中打开 `demos/index.html`（或各自目录下的 `index.html`），即可直接体验视口切换、清洗仿真、深色预览和一键复制效果。下面 3 篇仅作为**抛砖引玉的示例演示**，实际制作时可按每篇文章气质自由设计全新风格与配色。
 
 ---
 
-## 内置 Demo 视觉预览（GitHub 直接看效果）
+## 演示样例效果预览（以下 3 篇仅作示例演示，实际可自由定制任意风格）
 
-### 三风格展厅与仿真工作台总览
-![三风格 Demo 展厅](./assets/previews/showcase_hub.png)
+### 示例展厅与仿真工作台总览
+![演示样例展厅](./assets/previews/showcase_hub.png)
 
-### 三套不同风格推文实拍截图
+### 示例实拍截图（科技效率 / 城市人文 / 潮流活动）
 
 | Demo 01｜科技效率（极客电光靛 × 赛博青） | Demo 02｜城市人文（法式深烘焦糖 × 燕麦暖米） | Demo 03｜潮流招募（克莱因蓝 × 霓虹活力橙） |
 | :---: | :---: | :---: |
