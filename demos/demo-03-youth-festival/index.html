@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Demo 3 · 克莱因撞色（夜跑创意市集招募）</title>
+  <title>Demo 3 · 青年夜跑市集招募</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -220,6 +220,131 @@
     .wx-flash-highlight { outline: 3px solid #E61E2A !important; outline-offset: 2px; }
     [contenteditable="true"] { outline: 2px dashed #16A34A; outline-offset: 4px; }
 
+    /* 占位框点击/拖拽插图交互 */
+    [data-wx-placeholder="1"] {
+      cursor: pointer;
+      transition: outline 0.15s ease, filter 0.15s ease;
+    }
+    [data-wx-placeholder="1"]:hover {
+      outline: 2px dashed #E61E2A !important;
+      outline-offset: 2px;
+      filter: brightness(0.96);
+    }
+    [data-wx-placeholder="1"].wx-drag-over {
+      outline: 3px solid #16A34A !important;
+      outline-offset: 2px;
+      filter: brightness(0.92);
+    }
+    [data-wx-replaced="1"] {
+      cursor: pointer;
+      transition: outline 0.15s ease;
+    }
+    [data-wx-replaced="1"]:hover {
+      outline: 2px solid #0EA5E9 !important;
+      outline-offset: 2px;
+    }
+    .wx-slot-popover {
+      position: fixed;
+      z-index: 1200;
+      background: #1B2749;
+      color: #fff;
+      padding: 6px 8px;
+      border-radius: 8px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.28);
+      display: none;
+      gap: 6px;
+      align-items: center;
+      font-size: 12px;
+    }
+    .wx-slot-popover.open { display: flex; }
+    .wx-slot-popover button {
+      border: none;
+      border-radius: 5px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .wx-pop-replace { background: #FFD426; color: #103A82; }
+    .wx-pop-restore { background: rgba(255,255,255,0.16); color: #fff; }
+    .wx-pop-close { background: transparent; color: #CBD5E1; padding: 4px 6px !important; }
+
+    /* 文字编辑工具栏（仅开启直接改字时显示，吸顶跟随） */
+    .editor-bar {
+      width: 100%;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255,255,255,0.18);
+      display: none;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .editor-bar.open { display: flex; }
+    .ed-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      background: rgba(255,255,255,0.08);
+      padding: 3px 5px;
+      border-radius: 6px;
+    }
+    .ed-label {
+      font-size: 10px;
+      color: #CBD5E1;
+      margin: 0 3px;
+      white-space: nowrap;
+    }
+    .ed-btn {
+      border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(255,255,255,0.1);
+      color: #fff;
+      border-radius: 4px;
+      padding: 3px 7px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      line-height: 1.3;
+    }
+    .ed-btn:hover { background: rgba(255,255,255,0.22); }
+    .ed-btn.active { background: #FFD426; color: #103A82; border-color: #FFD426; }
+    .ed-select {
+      border: 1px solid rgba(255,255,255,0.22);
+      background: #0F172A;
+      color: #F8FAFC;
+      border-radius: 4px;
+      padding: 3px 5px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .ed-swatch {
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      border: 1px solid rgba(255,255,255,0.5);
+      cursor: pointer;
+      padding: 0;
+      display: inline-block;
+      vertical-align: middle;
+    }
+    .ed-swatch:hover { transform: scale(1.12); }
+    .ed-color-input {
+      width: 22px;
+      height: 18px;
+      border: none;
+      background: transparent;
+      padding: 0;
+      cursor: pointer;
+      vertical-align: middle;
+    }
+    .ed-status {
+      font-size: 10px;
+      color: #FFD426;
+      font-weight: 600;
+      margin-left: auto;
+      white-space: nowrap;
+    }
+
     #toast {
       position: fixed;
       bottom: 24px;
@@ -250,11 +375,109 @@
       <button class="btn btn-ghost" id="pasteBtn" onclick="toggleDrawer('pasteDrawer', 'pasteBtn', '粘贴靶场对比', '收起粘贴靶场')">粘贴靶场对比</button>
       <button class="btn btn-ghost" onclick="copyHtmlSource()">复制 HTML 源码</button>
     </div>
+
+    <!-- 文字编辑组件工具栏 -->
+    <div class="editor-bar" id="textEditorBar" onmousedown="if(!event.target.matches('select,input')) event.preventDefault();">
+      <div class="ed-group">
+        <button type="button" class="ed-btn" title="撤销 (Ctrl+Z)" onclick="edUndoRedo('undo')">↩ 撤销</button>
+        <button type="button" class="ed-btn" title="重做 (Ctrl+Y)" onclick="edUndoRedo('redo')">↪ 重做</button>
+      </div>
+
+      <div class="ed-group">
+        <button type="button" class="ed-btn" id="edBtnBold" title="加粗" onclick="edToggleMark('bold')"><strong>B</strong></button>
+        <button type="button" class="ed-btn" id="edBtnItalic" title="斜体" onclick="edToggleMark('italic')"><em>I</em></button>
+        <button type="button" class="ed-btn" id="edBtnUnderline" title="下划线" onclick="edToggleMark('underline')"><u>U</u></button>
+        <button type="button" class="ed-btn" id="edBtnStrike" title="删除线" onclick="edToggleMark('strike')"><s>S</s></button>
+      </div>
+
+      <div class="ed-group">
+        <span class="ed-label">字号</span>
+        <button type="button" class="ed-btn" title="减小字号" onclick="edStepFontSize(-1)">A-</button>
+        <select class="ed-select" id="edFontSize" onchange="edSetFontSize(this.value)">
+          <option value="10px">10px</option>
+          <option value="11px">11px</option>
+          <option value="12px">12px</option>
+          <option value="13px">13px</option>
+          <option value="14px">14px</option>
+          <option value="15px">15px</option>
+          <option value="16px" selected>16px 正文</option>
+          <option value="18px">18px</option>
+          <option value="20px">20px</option>
+          <option value="24px">24px</option>
+          <option value="28px">28px</option>
+          <option value="34px">34px</option>
+          <option value="46px">46px</option>
+        </select>
+        <button type="button" class="ed-btn" title="增大字号" onclick="edStepFontSize(1)">A+</button>
+      </div>
+
+      <div class="ed-group">
+        <span class="ed-label">字色</span>
+        <button type="button" class="ed-swatch" style="background:#1E293B;" title="深灰正文 #1E293B" onclick="edSetColor('#1E293B')"></button>
+        <button type="button" class="ed-swatch" style="background:#B63136;" title="主题红 #B63136" onclick="edSetColor('#B63136')"></button>
+        <button type="button" class="ed-swatch" style="background:#F9DE5D;" title="金黄 #F9DE5D" onclick="edSetColor('#F9DE5D')"></button>
+        <button type="button" class="ed-swatch" style="background:#FAFAFA;" title="亮白 #FAFAFA" onclick="edSetColor('#FAFAFA')"></button>
+        <button type="button" class="ed-swatch" style="background:#334155;" title="副文灰 #334155" onclick="edSetColor('#334155')"></button>
+        <button type="button" class="ed-swatch" style="background:#103A82;" title="深蓝 #103A82" onclick="edSetColor('#103A82')"></button>
+        <input type="color" class="ed-color-input" id="edColorPicker" value="#B63136" title="自定义字色" onchange="edSetColor(this.value)" />
+      </div>
+
+      <div class="ed-group">
+        <span class="ed-label">高亮</span>
+        <button type="button" class="ed-btn" title="清除底色" onclick="edSetHighlight('transparent')">无</button>
+        <button type="button" class="ed-swatch" style="background:#FEF3C7;" title="暖黄高亮" onclick="edSetHighlight('#FEF3C7')"></button>
+        <button type="button" class="ed-swatch" style="background:#F3DCE2;" title="淡粉高亮" onclick="edSetHighlight('#F3DCE2')"></button>
+        <button type="button" class="ed-swatch" style="background:#FEE2E2;" title="浅红高亮" onclick="edSetHighlight('#FEE2E2')"></button>
+        <button type="button" class="ed-swatch" style="background:#E0F2FE;" title="浅蓝高亮" onclick="edSetHighlight('#E0F2FE')"></button>
+        <input type="color" class="ed-color-input" id="edBgPicker" value="#FEF3C7" title="自定义高亮色" onchange="edSetHighlight(this.value)" />
+      </div>
+
+      <div class="ed-group">
+        <button type="button" class="ed-btn" id="edAlignLeft" title="左对齐" onclick="edSetBlockStyle('textAlign', 'left')">居左</button>
+        <button type="button" class="ed-btn" id="edAlignCenter" title="居中对齐" onclick="edSetBlockStyle('textAlign', 'center')">居中</button>
+        <button type="button" class="ed-btn" id="edAlignRight" title="右对齐" onclick="edSetBlockStyle('textAlign', 'right')">居右</button>
+        <button type="button" class="ed-btn" id="edAlignJustify" title="两端对齐" onclick="edSetBlockStyle('textAlign', 'justify')">两端</button>
+      </div>
+
+      <div class="ed-group">
+        <select class="ed-select" id="edLineHeight" title="行高" onchange="edSetBlockStyle('lineHeight', this.value)">
+          <option value="">行高</option>
+          <option value="1.35">行高 1.35</option>
+          <option value="1.5">行高 1.5</option>
+          <option value="1.65">行高 1.65</option>
+          <option value="1.8">行高 1.8</option>
+          <option value="1.85">行高 1.85</option>
+          <option value="2.0">行高 2.0</option>
+        </select>
+        <select class="ed-select" id="edMarginBottom" title="段后间距" onchange="edSetBlockStyle('marginBottom', this.value)">
+          <option value="">段距</option>
+          <option value="0px">段距 0px</option>
+          <option value="8px">段距 8px</option>
+          <option value="14px">段距 14px</option>
+          <option value="18px">段距 18px</option>
+          <option value="24px">段距 24px</option>
+        </select>
+        <select class="ed-select" id="edLetterSpacing" title="字间距" onchange="edSetInlineStyle({ letterSpacing: this.value })">
+          <option value="">字距</option>
+          <option value="0px">字距 0px</option>
+          <option value="0.5px">字距 0.5px</option>
+          <option value="1px">字距 1px</option>
+          <option value="2px">字距 2px</option>
+        </select>
+      </div>
+
+      <div class="ed-group">
+        <button type="button" class="ed-btn" title="在当前段后插入16px正文段落" onclick="edInsertParagraph()">+ 插段落</button>
+        <button type="button" class="ed-btn" title="清除选中文字样式" onclick="edClearFormatting()">清格式</button>
+      </div>
+
+      <span class="ed-status" id="edCursorInfo">点击推文文字即可编辑与排版</span>
+    </div>
   </div>
 
   <div class="panel-shell">
     <div class="tip-bar">
-      <strong>使用提示：</strong>① 本工作台默认使用 <code>navigator.clipboard.write</code> 写入干净百分比源码（避免 <code>execCommand</code> 写死像素宽高）；② 重贴前请在公众号后台先 <code>Ctrl+A</code> 清空旧内容再 <code>Ctrl+V</code>；③ 若个别大图未自动上传，请点顶部「单张复制照片面板」逐张复制贴入。
+      <strong>使用提示：</strong>① 本工作台默认使用 <code>navigator.clipboard.write</code> 写入干净百分比源码（避免 <code>execCommand</code> 写死像素宽高）；② 重贴前请在公众号后台先 <code>Ctrl+A</code> 清空旧内容再 <code>Ctrl+V</code>；③ 点击推文内任意 <strong>🖼️ 图片占位框</strong>（或直接将本地图片拖入框内）即可选图插入，点击已插照片可更换或恢复占位；④ 若个别大图未自动上传，请点顶部「单张复制照片面板」逐张复制贴入。
     </div>
 
     <div class="autotest-bar" id="autoTestPanel">
@@ -465,6 +688,12 @@
   </div>
 
   <script id="autoTestJson" type="application/json">{}</script>
+  <input id="slotFileInput" type="file" accept="image/*" style="display: none;" />
+  <div id="slotActionPop" class="wx-slot-popover">
+    <button type="button" class="wx-pop-replace" onclick="popReplaceSlot()">更换图片</button>
+    <button type="button" class="wx-pop-restore" onclick="popRestoreSlot()">恢复占位框</button>
+    <button type="button" class="wx-pop-close" onclick="closeSlotPopover()">✕</button>
+  </div>
   <div id="toast"></div>
 
   <script>
@@ -533,12 +762,19 @@
 
     function getCleanArticleHtml() {
       const clone = article.cloneNode(true);
-      clone.classList.remove('vp-desktop677', 'vp-desktop620', 'vp-mobile345', 'vp-mobile319', 'wx-flash-highlight');
+      clone.classList.remove('vp-desktop677', 'vp-desktop620', 'vp-mobile345', 'vp-mobile319', 'wx-flash-highlight', 'wx-drag-over');
       if (!clone.getAttribute('class')) clone.removeAttribute('class');
       clone.removeAttribute('contenteditable');
-      clone.querySelectorAll('.wx-flash-highlight').forEach((el) => {
-        el.classList.remove('wx-flash-highlight');
+      clone.querySelectorAll('.wx-flash-highlight, .wx-drag-over').forEach((el) => {
+        el.classList.remove('wx-flash-highlight', 'wx-drag-over');
         if (!el.getAttribute('class')) el.removeAttribute('class');
+      });
+      clone.querySelectorAll('[data-wx-placeholder], [data-wx-slot-id], [data-wx-replaced], [contenteditable]').forEach((el) => {
+        el.removeAttribute('data-wx-placeholder');
+        el.removeAttribute('data-wx-slot-id');
+        el.removeAttribute('data-wx-replaced');
+        el.removeAttribute('contenteditable');
+        el.removeAttribute('title');
       });
       return clone.outerHTML;
     }
@@ -633,6 +869,11 @@
       sim.querySelectorAll('*').forEach((el) => {
         el.removeAttribute('class');
         el.removeAttribute('id');
+        el.removeAttribute('data-wx-placeholder');
+        el.removeAttribute('data-wx-slot-id');
+        el.removeAttribute('data-wx-replaced');
+        el.removeAttribute('contenteditable');
+        el.removeAttribute('title');
         const cleaned = sanitizeStyleString(el.getAttribute('style') || '', el.tagName, darkMode);
         if (cleaned) el.setAttribute('style', cleaned);
         else el.removeAttribute('style');
@@ -961,16 +1202,341 @@
       }
     }
 
+    // ---------- 完整文字编辑组件（纯内联样式，兼容微信后台） ----------
+    let savedEditRange = null;
+    const edUndoStack = [];
+    const edRedoStack = [];
+    const textEditorBar = document.getElementById('textEditorBar');
+    const edCursorInfo = document.getElementById('edCursorInfo');
+
+    function edPushUndo() {
+      const snap = article.innerHTML;
+      if (edUndoStack.length === 0 || edUndoStack[edUndoStack.length - 1] !== snap) {
+        edUndoStack.push(snap);
+        if (edUndoStack.length > 40) edUndoStack.shift();
+        edRedoStack.length = 0;
+      }
+    }
+
+    function isNodeInArticle(node) {
+      return node && (node === article || article.contains(node));
+    }
+
+    function saveSelectionIfInArticle() {
+      if (article.getAttribute('contenteditable') !== 'true') return;
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0) return;
+      const r = sel.getRangeAt(0);
+      if (isNodeInArticle(r.commonAncestorContainer)) {
+        savedEditRange = r.cloneRange();
+        syncEditorToolbarState();
+      }
+    }
+
+    function restoreSavedSelection() {
+      if (!savedEditRange) return null;
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(savedEditRange);
+      return savedEditRange;
+    }
+
+    function getSelectedBlock(node) {
+      let cur = node && node.nodeType === 3 ? node.parentElement : node;
+      while (cur && cur !== article) {
+        if (cur.tagName === 'P') return cur;
+        if (cur.tagName === 'SECTION' && !cur.querySelector('p, section, table')) return cur;
+        cur = cur.parentElement;
+      }
+      return null;
+    }
+
+    function syncEditorToolbarState() {
+      if (!savedEditRange) return;
+      const anchorEl = savedEditRange.startContainer.nodeType === 3
+        ? savedEditRange.startContainer.parentElement
+        : savedEditRange.startContainer;
+      if (!anchorEl || !isNodeInArticle(anchorEl)) return;
+      const cs = window.getComputedStyle(anchorEl);
+      const px = Math.round(parseFloat(cs.fontSize)) + 'px';
+      const fsSel = document.getElementById('edFontSize');
+      if (fsSel) {
+        const hasOpt = Array.from(fsSel.options).some((o) => o.value === px);
+        if (hasOpt) fsSel.value = px;
+      }
+      const fw = parseInt(cs.fontWeight, 10);
+      document.getElementById('edBtnBold').classList.toggle('active', cs.fontWeight === 'bold' || (!isNaN(fw) && fw >= 600));
+      document.getElementById('edBtnItalic').classList.toggle('active', cs.fontStyle === 'italic');
+      document.getElementById('edBtnUnderline').classList.toggle('active', cs.textDecorationLine.includes('underline'));
+      document.getElementById('edBtnStrike').classList.toggle('active', cs.textDecorationLine.includes('line-through'));
+
+      const blk = getSelectedBlock(anchorEl);
+      const align = blk ? (blk.style.textAlign || window.getComputedStyle(blk).textAlign) : cs.textAlign;
+      document.getElementById('edAlignLeft').classList.toggle('active', align === 'left' || align === 'start');
+      document.getElementById('edAlignCenter').classList.toggle('active', align === 'center');
+      document.getElementById('edAlignRight').classList.toggle('active', align === 'right');
+      document.getElementById('edAlignJustify').classList.toggle('active', align === 'justify');
+
+      edCursorInfo.textContent = '当前: ' + px + (blk ? ' · ' + blk.tagName.toLowerCase() : '');
+    }
+
+    function edSetInlineStyle(styleObj) {
+      if (article.getAttribute('contenteditable') !== 'true') {
+        showToast('请先点击「开启网页直接改字」');
+        return;
+      }
+      const range = restoreSavedSelection();
+      if (!range) {
+        showToast('请先在推文中选中要设置的文字');
+        return;
+      }
+      const applyProps = (el) => {
+        Object.entries(styleObj).forEach(([k, v]) => {
+          if (v === null || v === '') el.style[k] = '';
+          else el.style[k] = v;
+        });
+      };
+
+      if (range.collapsed) {
+        const anchorEl = range.startContainer.nodeType === 3 ? range.startContainer.parentElement : range.startContainer;
+        const blk = getSelectedBlock(anchorEl) || anchorEl;
+        if (blk && blk !== article) {
+          edPushUndo();
+          applyProps(blk);
+          syncEditorToolbarState();
+          runWeChatAutoTest(false);
+          showToast('已更新当前段落样式');
+        }
+        return;
+      }
+
+      edPushUndo();
+      const commonEl = range.commonAncestorContainer.nodeType === 3
+        ? range.commonAncestorContainer.parentElement
+        : range.commonAncestorContainer;
+
+      if (commonEl && commonEl.tagName === 'SPAN' && commonEl.textContent === range.toString() && isNodeInArticle(commonEl)) {
+        applyProps(commonEl);
+      } else {
+        const span = document.createElement('span');
+        applyProps(span);
+        const frag = range.extractContents();
+        span.appendChild(frag);
+        range.insertNode(span);
+        const newRange = document.createRange();
+        newRange.selectNodeContents(span);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(newRange);
+        savedEditRange = newRange.cloneRange();
+      }
+      syncEditorToolbarState();
+      runWeChatAutoTest(false);
+    }
+
+    function edToggleMark(kind) {
+      if (article.getAttribute('contenteditable') !== 'true') return;
+      const range = restoreSavedSelection();
+      if (!range || range.collapsed) {
+        showToast('请先选中需要加粗或修饰的文字');
+        return;
+      }
+      const anchorEl = range.startContainer.nodeType === 3 ? range.startContainer.parentElement : range.startContainer;
+      const cs = window.getComputedStyle(anchorEl);
+      if (kind === 'bold') {
+        const isBold = cs.fontWeight === 'bold' || parseInt(cs.fontWeight, 10) >= 600;
+        edSetInlineStyle({ fontWeight: isBold ? '400' : '800' });
+      } else if (kind === 'italic') {
+        edSetInlineStyle({ fontStyle: cs.fontStyle === 'italic' ? 'normal' : 'italic' });
+      } else if (kind === 'underline') {
+        const hasU = cs.textDecorationLine.includes('underline');
+        edSetInlineStyle({ textDecoration: hasU ? 'none' : 'underline' });
+      } else if (kind === 'strike') {
+        const hasS = cs.textDecorationLine.includes('line-through');
+        edSetInlineStyle({ textDecoration: hasS ? 'none' : 'line-through' });
+      }
+    }
+
+    function edSetFontSize(pxVal) {
+      if (!pxVal) return;
+      edSetInlineStyle({ fontSize: pxVal });
+    }
+
+    function edStepFontSize(delta) {
+      if (!savedEditRange) {
+        showToast('请先在推文中点击或选中文字');
+        return;
+      }
+      const anchorEl = savedEditRange.startContainer.nodeType === 3 ? savedEditRange.startContainer.parentElement : savedEditRange.startContainer;
+      const cur = Math.round(parseFloat(window.getComputedStyle(anchorEl).fontSize)) || 16;
+      const next = Math.max(10, Math.min(60, cur + delta));
+      edSetInlineStyle({ fontSize: next + 'px' });
+    }
+
+    function edSetColor(hex) {
+      edSetInlineStyle({ color: hex });
+    }
+
+    function edSetHighlight(bg) {
+      if (bg === 'transparent') {
+        edSetInlineStyle({ backgroundColor: 'transparent', padding: '' });
+      } else {
+        edSetInlineStyle({ backgroundColor: bg, padding: '1px 4px', borderRadius: '3px' });
+      }
+    }
+
+    function edSetBlockStyle(prop, val) {
+      if (article.getAttribute('contenteditable') !== 'true') {
+        showToast('请先点击「开启网页直接改字」');
+        return;
+      }
+      const range = restoreSavedSelection();
+      if (!range) {
+        showToast('请先点击需要调整的段落');
+        return;
+      }
+      const blk = getSelectedBlock(range.startContainer);
+      if (!blk || blk === article) {
+        showToast('未定位到可调整的段落');
+        return;
+      }
+      edPushUndo();
+      if (val) blk.style[prop] = val;
+      syncEditorToolbarState();
+      runWeChatAutoTest(false);
+    }
+
+    function edInsertParagraph() {
+      if (article.getAttribute('contenteditable') !== 'true') return;
+      edPushUndo();
+      const range = restoreSavedSelection();
+      const blk = range ? getSelectedBlock(range.startContainer) : null;
+      const inheritedColor = blk ? window.getComputedStyle(blk).color : '#1E293B';
+      const newP = document.createElement('p');
+      newP.setAttribute('style', 'margin: 0 0 16px 0; font-size: 16px; line-height: 1.85; color: ' + inheritedColor + ';');
+      newP.textContent = '请输入新段落内容...';
+      if (blk && blk.parentNode && isNodeInArticle(blk)) {
+        blk.parentNode.insertBefore(newP, blk.nextSibling);
+      } else {
+        article.appendChild(newP);
+      }
+      const r = document.createRange();
+      r.selectNodeContents(newP);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(r);
+      savedEditRange = r.cloneRange();
+      syncEditorToolbarState();
+      runWeChatAutoTest(false);
+      showToast('已插入 16px 正文新段落');
+    }
+
+    function edClearFormatting() {
+      if (article.getAttribute('contenteditable') !== 'true') return;
+      const range = restoreSavedSelection();
+      if (!range || range.collapsed) {
+        showToast('请先选中需要清除样式的文字');
+        return;
+      }
+      const txt = range.toString();
+      if (!txt) {
+        showToast('请先选中需要清除样式的文字');
+        return;
+      }
+      edPushUndo();
+      let commonEl = range.commonAncestorContainer.nodeType === 3
+        ? range.commonAncestorContainer.parentElement
+        : range.commonAncestorContainer;
+      while (
+        commonEl &&
+        commonEl.parentElement &&
+        isNodeInArticle(commonEl.parentElement) &&
+        /^(SPAN|STRONG|B|EM|I|U|S|FONT)$/.test(commonEl.parentElement.tagName) &&
+        commonEl.parentElement.textContent === txt
+      ) {
+        commonEl = commonEl.parentElement;
+      }
+
+      const tn = document.createTextNode(txt);
+      if (
+        commonEl &&
+        isNodeInArticle(commonEl) &&
+        /^(SPAN|STRONG|B|EM|I|U|S|FONT)$/.test(commonEl.tagName) &&
+        commonEl.textContent === txt
+      ) {
+        commonEl.parentNode.replaceChild(tn, commonEl);
+      } else {
+        const frag = range.extractContents();
+        range.insertNode(tn);
+        if (tn.parentElement && /^(SPAN|STRONG|B|EM|I|U|S|FONT)$/.test(tn.parentElement.tagName)) {
+          const inlineAncestor = tn.parentElement;
+          if (inlineAncestor.textContent === txt && inlineAncestor.parentNode) {
+            inlineAncestor.parentNode.replaceChild(tn, inlineAncestor);
+          }
+        }
+        void frag;
+      }
+
+      const r = document.createRange();
+      r.selectNodeContents(tn);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(r);
+      savedEditRange = r.cloneRange();
+      syncEditorToolbarState();
+      runWeChatAutoTest(false);
+      showToast('已清除选中文字内联格式');
+    }
+
+    function edUndoRedo(cmd) {
+      if (article.getAttribute('contenteditable') !== 'true') return;
+      if (cmd === 'undo' && edUndoStack.length > 0) {
+        edRedoStack.push(article.innerHTML);
+        article.innerHTML = edUndoStack.pop();
+        initPlaceholderSlots();
+        article.querySelectorAll('[data-wx-placeholder], [data-wx-replaced]').forEach((slotEl) => {
+          slotEl.setAttribute('contenteditable', 'false');
+        });
+        runWeChatAutoTest(false);
+        showToast('已撤销上一步排版修改');
+        return;
+      }
+      if (cmd === 'redo' && edRedoStack.length > 0) {
+        edUndoStack.push(article.innerHTML);
+        article.innerHTML = edRedoStack.pop();
+        initPlaceholderSlots();
+        article.querySelectorAll('[data-wx-placeholder], [data-wx-replaced]').forEach((slotEl) => {
+          slotEl.setAttribute('contenteditable', 'false');
+        });
+        runWeChatAutoTest(false);
+        showToast('已重做上一步排版修改');
+        return;
+      }
+      article.focus();
+      try {
+        document.execCommand(cmd, false, null);
+      } catch (e) {}
+      saveSelectionIfInArticle();
+    }
+
+    document.addEventListener('selectionchange', saveSelectionIfInArticle);
+
     function toggleEdit() {
       if (wxSanitizeOn) toggleWxSanitize();
       const btn = document.getElementById('editBtn');
       const isEditing = article.getAttribute('contenteditable') === 'true';
-      article.setAttribute('contenteditable', isEditing ? 'false' : 'true');
-      btn.textContent = isEditing ? '开启网页直接改字' : '完成改字（点击退出）';
-      btn.classList.toggle('btn-active', !isEditing);
-      btn.classList.toggle('btn-secondary', isEditing);
-      if (isEditing) runWeChatAutoTest(false);
-      showToast(isEditing ? '已退出编辑并刷新体检' : '已开启直接改字，点击页面内文字即可修改');
+      const nextEdit = !isEditing;
+      article.setAttribute('contenteditable', nextEdit ? 'true' : 'false');
+      article.querySelectorAll('[data-wx-placeholder], [data-wx-replaced]').forEach((slotEl) => {
+        if (nextEdit) slotEl.setAttribute('contenteditable', 'false');
+        else slotEl.removeAttribute('contenteditable');
+      });
+      textEditorBar.classList.toggle('open', nextEdit);
+      btn.textContent = nextEdit ? '完成改字（点击退出）' : '开启网页直接改字';
+      btn.classList.toggle('btn-active', nextEdit);
+      btn.classList.toggle('btn-secondary', !nextEdit);
+      if (!nextEdit) runWeChatAutoTest(false);
+      showToast(nextEdit ? '已开启文字编辑组件，选中文字或点击段落即可排版' : '已退出编辑并刷新体检');
     }
 
     async function copyRichText() {
@@ -1011,6 +1577,218 @@
         showToast('复制源码失败，请直接打开 wechat_fragment.html');
       }
     }
+
+    // ---------- 占位符点击/拖拽直接插图 ----------
+    const slotOriginalState = new Map();
+    const insertedSlotImages = new Map();
+    const boundSlotNodes = new WeakSet();
+    let activeSlotEl = null;
+    const slotFileInput = document.getElementById('slotFileInput');
+    const slotActionPop = document.getElementById('slotActionPop');
+
+    function closeSlotPopover() {
+      slotActionPop.classList.remove('open');
+    }
+
+    function openSlotPopover(slotEl, clientX, clientY) {
+      activeSlotEl = slotEl;
+      const rect = slotEl.getBoundingClientRect();
+      const top = Math.max(56, Math.min(window.innerHeight - 52, (clientY || rect.top + 16)));
+      const left = Math.max(12, Math.min(window.innerWidth - 230, (clientX || rect.left + 12) - 80));
+      slotActionPop.style.top = top + 'px';
+      slotActionPop.style.left = left + 'px';
+      slotActionPop.classList.add('open');
+    }
+
+    function popReplaceSlot() {
+      closeSlotPopover();
+      if (activeSlotEl) {
+        slotFileInput.value = '';
+        slotFileInput.click();
+      }
+    }
+
+    function popRestoreSlot() {
+      closeSlotPopover();
+      if (activeSlotEl) restoreSlot(activeSlotEl);
+    }
+
+    function fileToOptimizedDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('文件读取失败'));
+        reader.onload = () => {
+          const rawUrl = reader.result;
+          const img = new Image();
+          img.onerror = () => reject(new Error('图片解码失败'));
+          img.onload = () => {
+            const maxW = 1200;
+            const needResize = img.naturalWidth > maxW || file.size > 1.5 * 1024 * 1024;
+            if (!needResize) {
+              resolve({ dataUrl: rawUrl, width: img.naturalWidth, height: img.naturalHeight });
+              return;
+            }
+            const scale = Math.min(1, maxW / img.naturalWidth);
+            const w = Math.max(1, Math.round(img.naturalWidth * scale));
+            const h = Math.max(1, Math.round(img.naturalHeight * scale));
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            const outMime = file.type === 'image/png' && file.size <= 1.2 * 1024 * 1024 ? 'image/png' : 'image/jpeg';
+            resolve({ dataUrl: canvas.toDataURL(outMime, 0.9), width: w, height: h });
+          };
+          img.src = rawUrl;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function refreshDynamicPhotoDrawer() {
+      const grid = document.querySelector('#photoDrawer .photo-grid');
+      if (!grid) return;
+      grid.querySelectorAll('[data-dynamic-slot="1"]').forEach((n) => n.remove());
+      insertedSlotImages.forEach((entry, slotId) => {
+        const item = document.createElement('div');
+        item.className = 'photo-item';
+        item.setAttribute('data-dynamic-slot', '1');
+        item.innerHTML =
+          '<img src="' + entry.dataUrl + '" alt="' + entry.label.replace(/"/g, '&quot;') + '" />' +
+          '<div class="photo-meta">' +
+          '<div class="photo-file">' + entry.label + '（' + entry.fileName + '）</div>' +
+          '<button class="btn btn-mini" onclick="copySingleImage(this, \'' + entry.label.replace(/'/g, "\\'") + '\')">复制此图</button>' +
+          '</div>';
+        grid.appendChild(item);
+      });
+    }
+
+    async function applyFileToSlot(slotEl, file) {
+      if (!file || !file.type.startsWith('image/')) {
+        showToast('请选择图片文件（JPG / PNG / WebP）');
+        return;
+      }
+      const slotId = slotEl.getAttribute('data-wx-slot-id');
+      const state = slotOriginalState.get(slotId);
+      const label = state ? state.label : '插入照片';
+      try {
+        const { dataUrl, width, height } = await fileToOptimizedDataUrl(file);
+        if (state && /dashed/i.test(state.origBorder)) {
+          slotEl.style.border = 'none';
+        }
+        slotEl.style.padding = '0';
+        slotEl.style.backgroundColor = 'transparent';
+        slotEl.innerHTML =
+          '<p style="margin: 0; padding: 0; line-height: 0; font-size: 0;">' +
+          '<img src="' + dataUrl + '" alt="' + label.replace(/"/g, '&quot;') + '" width="100%" style="width: 100%; max-width: 100%; height: auto; display: block; margin: 0;" />' +
+          '</p>';
+        slotEl.removeAttribute('data-wx-placeholder');
+        slotEl.setAttribute('data-wx-replaced', '1');
+        slotEl.setAttribute('title', '已插入：' + file.name + '（点击可更换或恢复占位框）');
+
+        insertedSlotImages.set(slotId, { dataUrl, label, fileName: file.name, width, height });
+        refreshDynamicPhotoDrawer();
+        if (wxSanitizeOn) renderWxSimulation();
+        requestAnimationFrame(() => runWeChatAutoTest(false));
+        showToast('✅ 已插入「' + label + '」(' + width + '×' + height + ')');
+      } catch (err) {
+        showToast('图片插入失败：' + (err && err.message ? err.message : '未知错误'));
+      }
+    }
+
+    function restoreSlot(slotEl) {
+      const slotId = slotEl.getAttribute('data-wx-slot-id');
+      const state = slotOriginalState.get(slotId);
+      if (!state) return;
+      slotEl.setAttribute('style', state.origStyle);
+      slotEl.innerHTML = state.origHtml;
+      slotEl.removeAttribute('data-wx-replaced');
+      slotEl.setAttribute('data-wx-placeholder', '1');
+      slotEl.setAttribute('title', '点击选择本地图片插入（支持直接拖入图片）');
+      insertedSlotImages.delete(slotId);
+      refreshDynamicPhotoDrawer();
+      if (wxSanitizeOn) renderWxSimulation();
+      requestAnimationFrame(() => runWeChatAutoTest(false));
+      showToast('已恢复「' + state.label + '」占位框');
+    }
+
+    function bindSlotEvents(sec) {
+      if (boundSlotNodes.has(sec)) return;
+      boundSlotNodes.add(sec);
+      sec.addEventListener('click', (e) => {
+        if (article.getAttribute('contenteditable') === 'true') return;
+        e.stopPropagation();
+        if (sec.getAttribute('data-wx-replaced') === '1') {
+          openSlotPopover(sec, e.clientX, e.clientY);
+        } else {
+          closeSlotPopover();
+          activeSlotEl = sec;
+          slotFileInput.value = '';
+          slotFileInput.click();
+        }
+      });
+
+      sec.addEventListener('dragover', (e) => {
+        if (article.getAttribute('contenteditable') === 'true') return;
+        e.preventDefault();
+        sec.classList.add('wx-drag-over');
+      });
+      sec.addEventListener('dragleave', () => {
+        sec.classList.remove('wx-drag-over');
+      });
+      sec.addEventListener('drop', (e) => {
+        sec.classList.remove('wx-drag-over');
+        if (article.getAttribute('contenteditable') === 'true') return;
+        e.preventDefault();
+        e.stopPropagation();
+        const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (f) applyFileToSlot(sec, f);
+      });
+    }
+
+    function initPlaceholderSlots() {
+      let idx = 0;
+      article.querySelectorAll('section').forEach((sec) => {
+        if (sec.hasAttribute('data-wx-slot-id')) {
+          bindSlotEvents(sec);
+          return;
+        }
+        if (sec.querySelector('section')) return;
+        const txt = (sec.textContent || '').trim();
+        const styleAttr = sec.getAttribute('style') || '';
+        const hasImgIcon = txt.includes('🖼️');
+        const isDashedPhoto = /dashed/i.test(styleAttr) && /(照片|配图|合影|图)/.test(txt);
+        if (!hasImgIcon && !isDashedPhoto) return;
+
+        idx += 1;
+        const slotId = 'wx-slot-' + idx;
+        const cleanLabel = txt.replace(/🖼️/g, '').trim() || ('配图 ' + idx);
+        slotOriginalState.set(slotId, {
+          label: cleanLabel,
+          origStyle: styleAttr,
+          origBorder: sec.style.border || styleAttr,
+          origHtml: sec.innerHTML
+        });
+
+        sec.setAttribute('data-wx-slot-id', slotId);
+        sec.setAttribute('data-wx-placeholder', '1');
+        sec.setAttribute('title', '点击选择本地图片插入（支持直接拖入图片）');
+        bindSlotEvents(sec);
+      });
+    }
+
+    slotFileInput.addEventListener('change', (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (f && activeSlotEl) applyFileToSlot(activeSlotEl, f);
+    });
+
+    document.addEventListener('click', (e) => {
+      if (slotActionPop.classList.contains('open') && !slotActionPop.contains(e.target)) {
+        closeSlotPopover();
+      }
+    });
+
+    initPlaceholderSlots();
 
     // 初始化默认视口与图片加载完成后的自动体检
     setViewport('desktop677');
