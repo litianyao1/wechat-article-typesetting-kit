@@ -403,6 +403,8 @@ WORKBENCH_TEMPLATE = r"""<!DOCTYPE html>
       <button class="btn btn-ghost" id="photoBtn" onclick="toggleDrawer('photoDrawer', 'photoBtn', '单张复制照片面板', '收起照片面板')">单张复制照片面板</button>
       <button class="btn btn-ghost" id="pasteBtn" onclick="toggleDrawer('pasteDrawer', 'pasteBtn', '粘贴靶场对比', '收起粘贴靶场')">粘贴靶场对比</button>
       <button class="btn btn-ghost" onclick="copyHtmlSource()">复制 HTML 源码</button>
+      <button class="btn btn-ghost" title="把当前已插图和已改文字保存成单个独立 HTML 发给同事" onclick="exportSavedWorkbenchHtml()">💾 导出分享HTML</button>
+      <button class="btn btn-ghost" title="打包导出纯正文HTML + 可编辑工作台 + 全部高清图片文件夹" onclick="exportShareZip()">📦 打包导出(含图)</button>
     </div>
 
     <!-- 文字编辑组件工具栏 -->
@@ -554,6 +556,7 @@ __FRAGMENT_HTML__
   </div>
 
   <script id="autoTestJson" type="application/json">{}</script>
+  <script id="savedSlotStateJson" type="application/json">{}</script>
   <input id="slotFileInput" type="file" accept="image/*" style="display: none;" />
   <div id="slotActionPop" class="wx-slot-popover">
     <button type="button" class="wx-pop-replace" onclick="popReplaceSlot()">更换图片</button>
@@ -635,10 +638,12 @@ __FRAGMENT_HTML__
         el.classList.remove('wx-flash-highlight', 'wx-drag-over');
         if (!el.getAttribute('class')) el.removeAttribute('class');
       });
-      clone.querySelectorAll('[data-wx-placeholder], [data-wx-slot-id], [data-wx-replaced], [contenteditable]').forEach((el) => {
+      clone.querySelectorAll('[data-wx-hidden-strip="1"]').forEach((el) => el.remove());
+      clone.querySelectorAll('[data-wx-placeholder], [data-wx-slot-id], [data-wx-replaced], [data-wx-orig-bg], [contenteditable]').forEach((el) => {
         el.removeAttribute('data-wx-placeholder');
         el.removeAttribute('data-wx-slot-id');
         el.removeAttribute('data-wx-replaced');
+        el.removeAttribute('data-wx-orig-bg');
         el.removeAttribute('contenteditable');
         el.removeAttribute('title');
       });
@@ -731,13 +736,14 @@ __FRAGMENT_HTML__
       sim.style.margin = '0 auto';
 
       // 移除被禁用标签与 class/id
-      sim.querySelectorAll('style, script, link, iframe, svg').forEach((el) => el.remove());
+      sim.querySelectorAll('style, script, link, iframe, svg, [data-wx-hidden-strip="1"]').forEach((el) => el.remove());
       sim.querySelectorAll('*').forEach((el) => {
         el.removeAttribute('class');
         el.removeAttribute('id');
         el.removeAttribute('data-wx-placeholder');
         el.removeAttribute('data-wx-slot-id');
         el.removeAttribute('data-wx-replaced');
+        el.removeAttribute('data-wx-orig-bg');
         el.removeAttribute('contenteditable');
         el.removeAttribute('title');
         const cleaned = sanitizeStyleString(el.getAttribute('style') || '', el.tagName, darkMode);
@@ -1444,6 +1450,215 @@ __FRAGMENT_HTML__
       }
     }
 
+    // ---------- 导出可分享自包含 HTML 与 ZIP（含独立图片文件夹） ----------
+    function buildSavedWorkbenchHtmlString() {
+      const wasEditable = article.getAttribute('contenteditable') === 'true';
+      if (wasEditable) toggleEdit();
+      const wasSanitize = wxSanitizeOn;
+      if (wasSanitize) toggleWxSanitize();
+      closeSlotPopover();
+
+      const savedOrig = {};
+      slotOriginalState.forEach((v, k) => { savedOrig[k] = v; });
+      const savedIns = {};
+      insertedSlotImages.forEach((v, k) => {
+        savedIns[k] = { label: v.label, fileName: v.fileName, width: v.width, height: v.height };
+      });
+      const stateEl = document.getElementById('savedSlotStateJson');
+      const prevStateText = stateEl.textContent;
+      stateEl.textContent = JSON.stringify({ originals: savedOrig, inserted: savedIns }).replace(/<\//g, '<\\/');
+
+      const docClone = document.documentElement.cloneNode(true);
+      const cloneSim = docClone.querySelector('#wxSimStage');
+      if (cloneSim) { cloneSim.innerHTML = ''; cloneSim.classList.remove('active'); }
+      const clonePaste = docClone.querySelector('#pasteTarget');
+      if (clonePaste) clonePaste.textContent = '点这里，然后按 Ctrl+V 粘贴刚复制的推文...';
+      const cloneRaw = docClone.querySelector('#pasteRawHtml');
+      if (cloneRaw) cloneRaw.textContent = '粘贴后这里会显示浏览器实际写入剪贴板的 HTML 片段及像素固化检查结果。';
+      const cloneToast = docClone.querySelector('#toast');
+      if (cloneToast) { cloneToast.style.display = 'none'; cloneToast.textContent = ''; }
+      const clonePop = docClone.querySelector('#slotActionPop');
+      if (clonePop) clonePop.classList.remove('open');
+      docClone.querySelectorAll('[data-dynamic-slot="1"]').forEach((n) => n.remove());
+      const cloneArt = docClone.querySelector('#__ROOT_ID__');
+      if (cloneArt) {
+        cloneArt.classList.remove('vp-desktop677', 'vp-desktop620', 'vp-mobile345', 'vp-mobile319', 'wx-flash-highlight');
+        cloneArt.removeAttribute('contenteditable');
+      }
+      stateEl.textContent = prevStateText;
+
+      if (wasSanitize) toggleWxSanitize();
+      if (wasEditable) toggleEdit();
+      return '<!DOCTYPE html>\n' + docClone.outerHTML;
+    }
+
+    function triggerDownloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }
+
+    function exportSavedWorkbenchHtml() {
+      const htmlStr = buildSavedWorkbenchHtmlString();
+      const blob = new Blob([htmlStr], { type: 'text/html;charset=utf-8' });
+      triggerDownloadBlob(blob, '推文可编辑分享版.html');
+      showToast('✅ 已导出单文件「推文可编辑分享版.html」（含全部已插图片与文字改动）');
+    }
+
+    function dataUrlToBytes(dataUrl) {
+      const m = /^data:([^;]+);base64,(.*)$/i.exec(dataUrl);
+      if (!m) return null;
+      const mime = m[1].toLowerCase();
+      const ext = mime.includes('png') ? 'png' : (mime.includes('gif') ? 'gif' : (mime.includes('webp') ? 'webp' : 'jpg'));
+      const bin = atob(m[2]);
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      return { bytes: arr, ext };
+    }
+
+    function crc32Bytes(buf) {
+      let crc = 0xFFFFFFFF;
+      for (let i = 0; i < buf.length; i++) {
+        crc ^= buf[i];
+        for (let j = 0; j < 8; j++) {
+          crc = (crc >>> 1) ^ (crc & 1 ? 0xEDB88320 : 0);
+        }
+      }
+      return (crc ^ 0xFFFFFFFF) >>> 0;
+    }
+
+    function buildStoreZipBlob(entries) {
+      const enc = new TextEncoder();
+      const parts = [];
+      const central = [];
+      let offset = 0;
+      for (const entry of entries) {
+        const nameBytes = enc.encode(entry.name);
+        const data = entry.data instanceof Uint8Array ? entry.data : enc.encode(entry.data);
+        const crc = crc32Bytes(data);
+
+        const lh = new Uint8Array(30 + nameBytes.length);
+        const lhv = new DataView(lh.buffer);
+        lhv.setUint32(0, 0x04034b50, true);
+        lhv.setUint16(4, 20, true);
+        lhv.setUint16(6, 0x0800, true); // UTF-8 filename flag
+        lhv.setUint16(8, 0, true);      // STORE
+        lhv.setUint16(10, 0, true);
+        lhv.setUint16(12, 0, true);
+        lhv.setUint32(14, crc, true);
+        lhv.setUint32(18, data.length, true);
+        lhv.setUint32(22, data.length, true);
+        lhv.setUint16(26, nameBytes.length, true);
+        lhv.setUint16(28, 0, true);
+        lh.set(nameBytes, 30);
+
+        parts.push(lh, data);
+
+        const ch = new Uint8Array(46 + nameBytes.length);
+        const chv = new DataView(ch.buffer);
+        chv.setUint32(0, 0x02014b50, true);
+        chv.setUint16(4, 20, true);
+        chv.setUint16(6, 20, true);
+        chv.setUint16(8, 0x0800, true);
+        chv.setUint16(10, 0, true);
+        chv.setUint16(12, 0, true);
+        chv.setUint16(14, 0, true);
+        chv.setUint32(16, crc, true);
+        chv.setUint32(20, data.length, true);
+        chv.setUint32(24, data.length, true);
+        chv.setUint16(28, nameBytes.length, true);
+        chv.setUint16(30, 0, true);
+        chv.setUint16(32, 0, true);
+        chv.setUint16(34, 0, true);
+        chv.setUint16(36, 0, true);
+        chv.setUint32(38, 0, true);
+        chv.setUint32(42, offset, true);
+        ch.set(nameBytes, 46);
+
+        central.push(ch);
+        offset += lh.length + data.length;
+      }
+
+      const centralSize = central.reduce((s, c) => s + c.length, 0);
+      const eocd = new Uint8Array(22);
+      const ev = new DataView(eocd.buffer);
+      ev.setUint32(0, 0x06054b50, true);
+      ev.setUint16(4, 0, true);
+      ev.setUint16(6, 0, true);
+      ev.setUint16(8, entries.length, true);
+      ev.setUint16(10, entries.length, true);
+      ev.setUint32(12, centralSize, true);
+      ev.setUint32(16, offset, true);
+      ev.setUint16(20, 0, true);
+
+      return new Blob([...parts, ...central, eocd], { type: 'application/zip' });
+    }
+
+    function exportShareZip() {
+      const workbenchHtml = buildSavedWorkbenchHtmlString();
+      const cleanBase64Html = getCleanArticleHtml();
+      const parsedDoc = new DOMParser().parseFromString('<div id="__zipWrap">' + cleanBase64Html + '</div>', 'text/html');
+      const docWrap = parsedDoc.getElementById('__zipWrap');
+
+      const zipEntries = [];
+      const seenImages = new Map();
+      let imgSeq = 0;
+
+      docWrap.querySelectorAll('img').forEach((img) => {
+        const src = img.getAttribute('src') || '';
+        if (src.startsWith('data:')) {
+          if (seenImages.has(src)) {
+            img.setAttribute('src', seenImages.get(src));
+            return;
+          }
+          const decoded = dataUrlToBytes(src);
+          if (decoded) {
+            imgSeq += 1;
+            const rawAlt = (img.getAttribute('alt') || ('image_' + imgSeq))
+              .replace(/[\\/:*?"<>|\s]+/g, '_')
+              .replace(/^_+|_+$/g, '')
+              .slice(0, 24) || ('image_' + imgSeq);
+            const fname = String(imgSeq).padStart(2, '0') + '_' + rawAlt + '.' + decoded.ext;
+            const relPath = './images/' + fname;
+            seenImages.set(src, relPath);
+            img.setAttribute('src', relPath);
+            zipEntries.push({ name: 'images/' + fname, data: decoded.bytes });
+          }
+        }
+      });
+
+      const fragmentWithRelImgs = docWrap.innerHTML;
+      const standaloneHtml =
+        '<!DOCTYPE html>\n<html lang="zh-CN">\n<head>\n<meta charset="UTF-8" />\n' +
+        '<meta name="viewport" content="width=device-width, initial-scale=1.0" />\n' +
+        '<title>' + document.title + '</title>\n</head>\n' +
+        '<body style="margin: 0; padding: 16px 8px; background-color: #F4F4F4;">\n' +
+        cleanBase64Html +
+        '\n</body>\n</html>\n';
+
+      const readmeTxt =
+        '【推文分享包使用说明】\n' +
+        '1. 推文可编辑分享版（index.html）：用电脑浏览器双击打开，已包含全部文字与照片；点顶部「一键复制推文」即可直接 Ctrl+V 粘贴到微信公众号、秀米、135编辑器等排版软件。\n' +
+        '2. 推文纯正文_含图预览.html：不含工作台按钮，可直接用浏览器打开全选复制。\n' +
+        '3. images/ 文件夹 + wechat_fragment.html：如果目标排版软件拦截批量 Base64 粘贴，可直接从 images/ 文件夹把对应照片拖入编辑器。\n';
+
+      zipEntries.unshift(
+        { name: '使用说明.txt', data: readmeTxt },
+        { name: 'index.html', data: workbenchHtml },
+        { name: 'wechat_fragment.html', data: fragmentWithRelImgs },
+        { name: '推文纯正文_含图预览.html', data: standaloneHtml }
+      );
+
+      const zipBlob = buildStoreZipBlob(zipEntries);
+      triggerDownloadBlob(zipBlob, '推文完整分享包_含源码与图片.zip');
+      showToast('📦 已打包导出（含 ' + imgSeq + ' 张高清图片 + 工作台 + 纯正文HTML）');
+    }
+
     // ---------- 占位符点击/拖拽直接插图 ----------
     const slotOriginalState = new Map();
     const insertedSlotImages = new Map();
@@ -1479,7 +1694,7 @@ __FRAGMENT_HTML__
       if (activeSlotEl) restoreSlot(activeSlotEl);
     }
 
-    function fileToOptimizedDataUrl(file) {
+    function fileToOptimizedDataUrl(file, overlayOpts) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onerror = () => reject(new Error('文件读取失败'));
@@ -1489,7 +1704,8 @@ __FRAGMENT_HTML__
           img.onerror = () => reject(new Error('图片解码失败'));
           img.onload = () => {
             const maxW = 1200;
-            const needResize = img.naturalWidth > maxW || file.size > 1.5 * 1024 * 1024;
+            const hasOverlay = overlayOpts && (overlayOpts.hasBrackets || overlayOpts.subtitle);
+            const needResize = hasOverlay || img.naturalWidth > maxW || file.size > 1.5 * 1024 * 1024;
             if (!needResize) {
               resolve({ dataUrl: rawUrl, width: img.naturalWidth, height: img.naturalHeight });
               return;
@@ -1502,8 +1718,41 @@ __FRAGMENT_HTML__
             canvas.height = h;
             const ctx = canvas.getContext('2d');
             ctx.drawImage(img, 0, 0, w, h);
-            const outMime = file.type === 'image/png' && file.size <= 1.2 * 1024 * 1024 ? 'image/png' : 'image/jpeg';
-            resolve({ dataUrl: canvas.toDataURL(outMime, 0.9), width: w, height: h });
+
+            // 若当前框带录像取景角标或底部字幕，直接无黑边合成到画面上
+            if (overlayOpts && overlayOpts.subtitle) {
+              const barH = Math.max(36, Math.round(h * 0.13));
+              ctx.fillStyle = 'rgba(0, 0, 0, 0.56)';
+              ctx.fillRect(0, h - barH, w, barH);
+              const fontSize = Math.max(15, Math.round(barH * 0.44));
+              ctx.font = '600 ' + fontSize + 'px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
+              ctx.fillStyle = '#FFFFFF';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(overlayOpts.subtitle, w / 2, h - barH / 2, w * 0.82);
+            }
+            if (overlayOpts && overlayOpts.hasBrackets) {
+              const inset = Math.max(10, Math.round(w * (overlayOpts.isMulti ? 0.038 : 0.025)));
+              const arm = Math.max(18, Math.round(w * (overlayOpts.isMulti ? 0.08 : 0.048)));
+              const lw = Math.max(3, Math.round(w * (overlayOpts.isMulti ? 0.008 : 0.0045)));
+              ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+              ctx.lineWidth = lw;
+              ctx.lineCap = 'square';
+              const drawCorner = (cx, cy, dx, dy) => {
+                ctx.beginPath();
+                ctx.moveTo(cx + dx * arm, cy);
+                ctx.lineTo(cx, cy);
+                ctx.lineTo(cx, cy + dy * arm);
+                ctx.stroke();
+              };
+              drawCorner(inset, inset, 1, 1);
+              drawCorner(w - inset, inset, -1, 1);
+              drawCorner(inset, h - inset, 1, -1);
+              drawCorner(w - inset, h - inset, -1, -1);
+            }
+
+            const outMime = !hasOverlay && file.type === 'image/png' && file.size <= 1.2 * 1024 * 1024 ? 'image/png' : 'image/jpeg';
+            resolve({ dataUrl: canvas.toDataURL(outMime, 0.91), width: w, height: h });
           };
           img.src = rawUrl;
         };
@@ -1529,6 +1778,20 @@ __FRAGMENT_HTML__
       });
     }
 
+    function getSlotViewfinderContext(slotEl) {
+      const prev = slotEl.previousElementSibling;
+      const next = slotEl.nextElementSibling;
+      const hasCornerStrips = Boolean(
+        (prev && prev.querySelector('span[style*="border-top"]')) ||
+        (next && next.querySelector('span[style*="border-bottom"]'))
+      );
+      const subP = next ? next.querySelector('p') : null;
+      const subtitle = subP ? (subP.textContent || '').trim() : '';
+      const inTr = slotEl.closest('tr');
+      const isMulti = Boolean(inTr && Array.from(inTr.children).filter((c) => c.tagName === 'TD').length >= 2);
+      return { prev, next, hasBrackets: hasCornerStrips, subtitle, isMulti };
+    }
+
     async function applyFileToSlot(slotEl, file) {
       if (!file || !file.type.startsWith('image/')) {
         showToast('请选择图片文件（JPG / PNG / WebP）');
@@ -1537,13 +1800,22 @@ __FRAGMENT_HTML__
       const slotId = slotEl.getAttribute('data-wx-slot-id');
       const state = slotOriginalState.get(slotId);
       const label = state ? state.label : '插入照片';
+      const vfCtx = getSlotViewfinderContext(slotEl);
       try {
-        const { dataUrl, width, height } = await fileToOptimizedDataUrl(file);
+        const { dataUrl, width, height } = await fileToOptimizedDataUrl(file, vfCtx);
         if (state && /dashed/i.test(state.origBorder)) {
           slotEl.style.border = 'none';
         }
         slotEl.style.padding = '0';
         slotEl.style.backgroundColor = 'transparent';
+        if (vfCtx.prev && vfCtx.prev.querySelector('span[style*="border-top"]')) {
+          vfCtx.prev.setAttribute('data-wx-hidden-strip', '1');
+          vfCtx.prev.style.display = 'none';
+        }
+        if (vfCtx.next && (vfCtx.next.querySelector('span[style*="border-bottom"]') || vfCtx.subtitle)) {
+          vfCtx.next.setAttribute('data-wx-hidden-strip', '1');
+          vfCtx.next.style.display = 'none';
+        }
         slotEl.innerHTML =
           '<p style="margin: 0; padding: 0; line-height: 0; font-size: 0;">' +
           '<img src="' + dataUrl + '" alt="' + label.replace(/"/g, '&quot;') + '" width="100%" style="width: 100%; max-width: 100%; height: auto; display: block; margin: 0;" />' +
@@ -1568,6 +1840,14 @@ __FRAGMENT_HTML__
       if (!state) return;
       slotEl.setAttribute('style', state.origStyle);
       slotEl.innerHTML = state.origHtml;
+      if (slotEl.previousElementSibling && slotEl.previousElementSibling.hasAttribute('data-wx-hidden-strip')) {
+        slotEl.previousElementSibling.style.display = '';
+        slotEl.previousElementSibling.removeAttribute('data-wx-hidden-strip');
+      }
+      if (slotEl.nextElementSibling && slotEl.nextElementSibling.hasAttribute('data-wx-hidden-strip')) {
+        slotEl.nextElementSibling.style.display = '';
+        slotEl.nextElementSibling.removeAttribute('data-wx-hidden-strip');
+      }
       slotEl.removeAttribute('data-wx-replaced');
       slotEl.setAttribute('data-wx-placeholder', '1');
       slotEl.setAttribute('title', '点击选择本地图片插入（支持直接拖入图片）');
@@ -1613,6 +1893,32 @@ __FRAGMENT_HTML__
     }
 
     function initPlaceholderSlots() {
+      // 若从「导出分享HTML」打开，先恢复保存的占位框初始态
+      const savedStateEl = document.getElementById('savedSlotStateJson');
+      if (savedStateEl && savedStateEl.textContent.trim() && savedStateEl.textContent.trim() !== '{}') {
+        try {
+          const parsed = JSON.parse(savedStateEl.textContent);
+          if (parsed && parsed.originals) {
+            Object.entries(parsed.originals).forEach(([k, v]) => slotOriginalState.set(k, v));
+          }
+          if (parsed && parsed.inserted) {
+            Object.entries(parsed.inserted).forEach(([k, meta]) => {
+              const slotEl = article.querySelector('[data-wx-slot-id="' + k + '"]');
+              const imgEl = slotEl ? slotEl.querySelector('img') : null;
+              if (imgEl && imgEl.src) {
+                insertedSlotImages.set(k, {
+                  dataUrl: imgEl.src,
+                  label: meta.label || '插入照片',
+                  fileName: meta.fileName || 'photo.jpg',
+                  width: meta.width || 0,
+                  height: meta.height || 0
+                });
+              }
+            });
+          }
+        } catch (e) {}
+      }
+
       let idx = 0;
       article.querySelectorAll('section').forEach((sec) => {
         if (sec.hasAttribute('data-wx-slot-id')) {
@@ -1641,6 +1947,7 @@ __FRAGMENT_HTML__
         sec.setAttribute('title', '点击选择本地图片插入（支持直接拖入图片）');
         bindSlotEvents(sec);
       });
+      refreshDynamicPhotoDrawer();
     }
 
     slotFileInput.addEventListener('change', (e) => {

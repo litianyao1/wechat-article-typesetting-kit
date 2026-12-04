@@ -51,7 +51,7 @@ description: >-
 - **按 319px～345px 手机端阅读宽防折行**：实测 `375px` 手机在 `mp.weixin.qq.com` 内的 `#js_content` 净宽仅约 `319px`（含容器留白预算按 `319px–345px` 校验）。刊头/落款、板块标题、数据卡数值、卡片顶部角标及 `部门 · 入职年限` 等短文本，收紧 `letter-spacing`、调整字号（如卡片副文案 `10px`）并加 `white-space: nowrap;`。
 
 ### 4. 生成仿真工作台并自动运行体检 (`index.html`)
-运行构建脚本生成 `index.html`。脚本会自动：① 将 `./images/*` 转为 Base64 内嵌；② 用 `navigator.clipboard.write` 写入干净百分比源码（避免 `execCommand` 写死像素）；③ 集成**公众号清洗仿真、深色模式预览、319px/345px/677px 视口切换、剪贴板粘贴靶场与网页 DOM 体检面板**；④ 构建完成后**自动执行静态 + 素材像素自检**并输出体检报告（也可单独运行 `test_wechat_article.py --strict`）：
+运行构建脚本生成 `index.html`。脚本会自动：① 将 `./images/*` 转为 Base64 内嵌；② 用 `navigator.clipboard.write` 写入干净百分比源码（避免 `execCommand` 写死像素）；③ 集成**公众号清洗仿真、深色模式预览、319px/345px/677px 视口切换、剪贴板粘贴靶场、网页 DOM 体检面板、占位符点击/拖拽直接插图（含录像取景框角标与半透明字幕条自动画布合成）、纯内联富文本文字编辑组件，以及「💾 导出分享HTML / 📦 打包导出(含图)」协作导出**；④ 构建完成后**自动执行静态 + 素材像素自检**并输出体检报告（也可单独运行 `test_wechat_article.py --strict`）：
 
 ```bash
 python "<skill_dir>/scripts/build_wechat_workbench.py" --dir "<project_dir>" --title "<文章标题>"
@@ -66,5 +66,6 @@ python "<skill_dir>/scripts/test_wechat_article.py" --dir "<project_dir>" --stri
 ### 5. 验收与交付检查
 1. **自动测试 & 窄屏验收**：确认 `build_wechat_workbench.py` 自动测试报告 `ERROR = 0`，并在浏览器（或 `browser` 子代理）中检查 `index.html` 顶部「自动体检面板」的 `319px` 手机端 / `677px` 桌面端实测溢出为 `0px`，开启「公众号清洗仿真」与「模拟深色模式」核对对比度与卡片留白。
 2. **明确告知用户使用方法**：
-   - 在电脑浏览器打开 `index.html`（不要在 IDE 代码视图中看源码），使用「一键复制推文」后到公众号后台 `Ctrl+V` 粘贴；如需验证剪贴板是否干净，可先点工作台顶部「粘贴靶场对比」自测。
+   - 在电脑浏览器打开 `index.html`（不要在 IDE 代码视图中看源码），可直接点击推文内的 `🖼️` 占位框插图、点击「开启网页直接改字」调整文案与样式，完成后使用「一键复制推文」到公众号后台 `Ctrl+V` 粘贴；如需验证剪贴板是否干净，可先点工作台顶部「粘贴靶场对比」自测。
+   - 若需发给同事在其他排版软件（秀米、135编辑器、公众号后台等）继续编辑，使用工作台顶部 **「💾 导出分享HTML」**（单文件保留全部已插照片与改动）或 **「📦 打包导出(含图)」**（零依赖导出 `.zip`，含可编辑 `index.html`、纯正文离线版、`wechat_fragment.html` 与独立 `images/` 高清图文件夹）。
    - 提醒用户重贴前先 `Ctrl+A` 清空编辑器旧内容；若整篇粘贴时个别 Base64 图片被微信拦截，使用顶部「单张复制照片面板」或直接拖入 `images/` 文件夹照片，手动插入后如未撑满可将图片宽设为 `100%` / 自适应。
